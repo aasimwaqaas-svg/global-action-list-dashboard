@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global Action Items Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --sidebar-w:210px;
+  --header-h:80px;
+  --accent:#1a5276;
+  --accent2:#2e86c1;
+  --accent-light:#d6eaf8;
+  --sidebar-bg:#0d2d4a;
+  --sidebar-text:#b8d4eb;
+  --sidebar-active:#1a6ea8;
+  --header-bg:#f4f8fb;
+  --border:#d0dde8;
+  --text:#1a2b3c;
+  --muted:#5a7080;
+  --white:#ffffff;
+  --bg:#eef3f7;
+}
+html,body{height:100%;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);}
+
+/* ── HEADER ── */
+#header{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  background:var(--header-bg);
+  border-bottom:2px solid #d0dde8;
+  padding:0 20px;
+  display:flex;flex-direction:row;align-items:center;gap:0;
+  height:var(--header-h);
+}
+.header-top{display:flex;flex-direction:column;justify-content:center;gap:2px;flex-shrink:0;min-width:220px;}
+.header-title{font-size:16px;font-weight:700;color:#1a5276;white-space:nowrap;}
+.header-subtitle{font-size:10px;color:#5a7080;}
+.header-right{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;min-width:190px;}
+#live-date{font-size:11px;font-weight:600;color:#1a5276;}
+#live-time{font-size:18px;font-weight:800;color:#1a5276;letter-spacing:1px;font-variant-numeric:tabular-nums;}
+.sync-badge{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#1e8449;background:#d5f5e3;border-radius:10px;padding:2px 9px;font-weight:700;}
+.sync-badge.syncing{color:#9a7d0a;background:#fef9e7;}
+
+/* filters — CENTER zone */
+.filters-row{flex:1;display:flex;gap:8px;flex-wrap:nowrap;align-items:center;justify-content:center;padding:0 16px;}
+.filter-group{display:flex;flex-direction:column;gap:2px;}
+.filter-label{font-size:9px;font-weight:700;color:#1a5276;text-transform:uppercase;letter-spacing:.5px;}
+.multi-select{position:relative;}
+.ms-trigger{background:#fff;border:1px solid var(--border);border-radius:6px;padding:5px 9px;font-size:11px;color:var(--text);cursor:pointer;display:flex;align-items:center;gap:5px;min-width:100px;user-select:none;white-space:nowrap;}
+.ms-trigger svg{margin-left:auto;flex-shrink:0;}
+.ms-dropdown{display:none;position:absolute;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.13);z-index:500;min-width:170px;max-height:220px;overflow-y:auto;padding:6px 0;}
+.ms-dropdown.open{display:block;}
+.ms-option{display:flex;align-items:center;gap:8px;padding:6px 13px;font-size:12px;cursor:pointer;white-space:nowrap;}
+.ms-option:hover{background:var(--accent-light);}
+.ms-option.select-all{border-bottom:1px solid var(--border);font-weight:700;}
+.ms-option input[type=checkbox]{accent-color:var(--accent);width:13px;height:13px;cursor:pointer;}
+
+
+/* Reset button */
+#reset-btn{
+  display:flex;align-items:center;gap:5px;
+  background:#fff;
+  border:1.5px solid #c0392b;
+  color:#c0392b;
+  border-radius:6px;
+  padding:5px 12px;
+  font-size:11px;font-weight:700;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background .15s,color .15s,transform .1s;
+  font-family:inherit;
+}
+#reset-btn:hover{background:#c0392b;color:#fff;}
+#reset-btn:active{transform:scale(0.96);}
+#reset-btn.active-filters{border-color:#c0392b;background:#fdedec;color:#c0392b;}
+#reset-btn.active-filters:hover{background:#c0392b;color:#fff;}
+
+/* ── LAYOUT ── */
+#layout{display:flex;position:fixed;top:var(--header-h);left:0;right:0;bottom:0;}
+
+/* ── SIDEBAR ── */
+#sidebar{
+  width:var(--sidebar-w);flex-shrink:0;
+  background:var(--sidebar-bg);
+  display:flex;flex-direction:column;
+  overflow-y:auto;padding:16px 0;
+}
+.sidebar-section{padding:0 12px;margin-bottom:6px;}
+.sidebar-section-label{font-size:9px;font-weight:700;color:#3d6a8a;text-transform:uppercase;letter-spacing:1px;padding:4px 0 6px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:7px;cursor:pointer;color:var(--sidebar-text);font-size:13px;transition:background .15s;margin-bottom:2px;}
+.nav-item:hover{background:rgba(255,255,255,.08);}
+.nav-item.active{background:var(--sidebar-active);color:#fff;font-weight:700;}
+.nav-item .ni{font-size:18px;}
+.sidebar-spacer{flex:1;}
+.sidebar-footer{padding:14px;border-top:1px solid rgba(255,255,255,.08);font-size:10px;color:#4a7a9b;line-height:1.6;}
+.sidebar-footer strong{color:#7db3d4;display:block;}
+
+/* ── MAIN ── */
+#main{flex:1;overflow-y:auto;padding:14px 18px;background:var(--bg);}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+/* ── KPI CARDS ── */
+.kpi-grid{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:8px;
+  margin-bottom:10px;
+}
+.kpi-card{
+  background:#fff;
+  border-radius:9px;
+  border:1px solid var(--border);
+  border-left:4px solid #ccc;
+  padding:9px 12px 8px;
+  cursor:default;
+  transition:transform .15s,box-shadow .15s;
+  display:flex;flex-direction:column;gap:2px;
+}
+.kpi-card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.09);}
+.kpi-icon{display:none;}
+.kpi-label{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kpi-value{font-size:26px;font-weight:800;line-height:1.1;transition:color 0.3s ease;}
+.kpi-sub{font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kpi-bar{height:2px;border-radius:2px;margin-top:4px;background:#eee;}
+.kpi-bar-fill{height:2px;border-radius:2px;transition:width .6s;}
+.c-total{border-left-color:var(--accent);}       .c-total .kpi-value{color:var(--accent);}       .c-total .kpi-bar-fill{background:var(--accent);}
+.c-closed{border-left-color:#1e8449;}             .c-closed .kpi-value{color:#1e8449;}             .c-closed .kpi-bar-fill{background:#1e8449;}
+.c-notstart{border-left-color:#7f8c8d;}           .c-notstart .kpi-value{color:#7f8c8d;}           .c-notstart .kpi-bar-fill{background:#7f8c8d;}
+.c-delayed{border-left-color:#c0392b;}            .c-delayed .kpi-value{color:#c0392b;}            .c-delayed .kpi-bar-fill{background:#c0392b;}
+.c-ongoing{border-left-color:#2980b9;}            .c-ongoing .kpi-value{color:#2980b9;}            .c-ongoing .kpi-bar-fill{background:#2980b9;}
+.c-onhold{border-left-color:#d68910;}             .c-onhold .kpi-value{color:#d68910;}             .c-onhold .kpi-bar-fill{background:#d68910;}
+.c-cancelled{border-left-color:#884ea0;}          .c-cancelled .kpi-value{color:#884ea0;}          .c-cancelled .kpi-bar-fill{background:#884ea0;}
+
+/* ── CHARTS ── */
+.charts-row{display:grid;gap:10px;margin-bottom:10px;}
+.charts-3{grid-template-columns:1fr 1fr 1fr;}
+.charts-2{grid-template-columns:1fr 1fr;}
+.chart-card{background:#fff;border-radius:11px;border:1px solid var(--border);padding:10px 14px;}
+.chart-card-title{font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.4px;margin-bottom:12px;line-height:1.4;display:flex;flex-direction:column;gap:1px;border-bottom:1.5px solid #e8f0f7;padding-bottom:10px;}
+.chart-card-title span{font-size:10px;font-weight:400;color:#5a7080;display:block;text-transform:none;letter-spacing:0;margin-top:1px;}
+.chart-wrap{position:relative;}
+.chart-wrap.h220{height:220px!important;}
+.chart-wrap.h260{height:260px!important;}
+.chart-wrap.h200{height:200px!important;}
+
+/* ── TABLE ── */
+.table-section{background:#fff;border-radius:11px;border:1px solid var(--border);overflow:hidden;}
+.table-toolbar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);background:#f8fafc;flex-wrap:wrap;}
+.table-toolbar-title{font-size:13px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:6px;}
+.row-count{font-size:11px;color:var(--muted);background:#eef3f7;padding:2px 8px;border-radius:8px;}
+.search-wrap{position:relative;margin-left:auto;}
+.search-wrap svg{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--muted);}
+#tbl-search{padding:6px 8px 6px 30px;border:1px solid var(--border);border-radius:7px;font-size:12px;width:210px;outline:none;}
+#tbl-search:focus{border-color:var(--accent2);}
+.add-btn{background:#1a5276;color:#fff;border:none;border-radius:7px;padding:6px 14px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:5px;font-weight:600;}
+.add-btn:hover{background:#2e86c1;}
+.tbl-wrap{overflow-x:auto;overflow-y:auto;max-height:380px;}
+#action-table{width:100%;border-collapse:collapse;font-size:12px;min-width:950px;}
+#action-table thead{position:sticky;top:0;z-index:10;}
+#action-table th{background:#e8f0f7;color:#1a5276;font-weight:700;padding:9px 11px;text-align:left;border-bottom:2px solid #d0dde8;white-space:nowrap;cursor:pointer;user-select:none;font-size:10px;text-transform:uppercase;letter-spacing:.4px;}
+#action-table th:hover{background:#d1e3f0;}
+#action-table td{padding:7px 11px;border-bottom:1px solid #eef2f6;vertical-align:middle;transition:background 0.2s ease;}
+#action-table tr{transition:opacity 0.15s ease;}
+#action-table tr:hover td{background:#f5f9fd;}
+#action-table tr.sel-row td{background:#dbeeff;}
+.ref-link{color:var(--accent2);cursor:pointer;font-weight:700;text-decoration:underline;white-space:nowrap;}
+.status-sel{border:none;background:transparent;font-size:11px;font-weight:700;padding:3px 7px;border-radius:10px;cursor:pointer;outline:none;}
+.s-ongoing{background:#d6eaf8;color:#1a5276;}
+.s-closed{background:#d5f5e3;color:#1e8449;}
+.s-notstart{background:#eaecee;color:#616a6b;}
+.s-onhold{background:#fef9e7;color:#9a7d0a;border:1px solid #f9e79f!important;}
+.s-cancelled{background:#f5eef8;color:#6c3483;}
+.s-delayed{background:#fdedec;color:#922b21;}
+.del-btn{background:none;border:none;color:#c0392b;cursor:pointer;padding:3px 5px;border-radius:5px;font-size:15px;}
+.del-btn:hover{background:#fdedec;}
+.edit-cell{outline:none;}
+.edit-cell:focus{background:#fff8e1;}
+
+/* ── DETAIL FORM ── */
+#form-wrap{
+  margin-bottom:16px;background:#fff;
+  border-radius:11px;border:1px solid var(--border);
+  overflow:hidden;display:none;
+  animation:slideDown .22s ease;
+}
+@keyframes slideDown{from{opacity:0;transform:translateY(-10px);}to{opacity:1;transform:translateY(0);}}
+.form-hdr{background:linear-gradient(90deg,#0d2d4a 0%,#1a6ea8 100%);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:10px;}
+.form-hdr-title{font-size:14px;font-weight:700;}
+.form-ref-badge{font-size:11px;background:rgba(255,255,255,.2);padding:3px 10px;border-radius:10px;}
+.form-close{margin-left:auto;background:rgba(255,255,255,.2);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;font-weight:700;}
+.form-body{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px;padding:18px;}
+.fg{display:flex;flex-direction:column;gap:4px;}
+.fg.full{grid-column:1/-1;}
+.fg label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+.fg input,.fg select,.fg textarea{border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:12px;font-family:inherit;color:var(--text);background:#f8fafc;outline:none;}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--accent2);background:#fff;}
+.fg textarea{min-height:72px;resize:vertical;}
+.form-footer{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;background:#f8fafc;}
+.btn-save{background:#1e8449;color:#fff;border:none;border-radius:7px;padding:7px 18px;font-size:12px;cursor:pointer;font-weight:700;}
+.btn-save:hover{background:#196f3d;}
+.btn-cancel{background:#fff;color:var(--muted);border:1px solid var(--border);border-radius:7px;padding:7px 14px;font-size:12px;cursor:pointer;}
+.btn-cancel:hover{background:#eee;}
+
+/* scrollbar */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#c5d5e8;border-radius:3px;}
+
+/* column filter row */
+#col-filter-row th{background:#f0f5fa;padding:4px 6px;}
+.col-filter{width:100%;border:1px solid #c5d5e8;border-radius:5px;padding:4px 6px;font-size:11px;font-family:inherit;outline:none;background:#fff;}
+.col-filter:focus{border-color:#2e86c1;}
+.date-cell{white-space:nowrap;font-size:12px;padding:7px 11px;}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header">
+  <!-- LEFT: Title -->
+  <div class="header-top">
+    <div class="header-title">Global Action Items Dashboard</div>
+    <div class="header-subtitle">Executive Management View &mdash; CEO / MD</div>
+  </div>
+
+  <!-- CENTER: Filters -->
+  <div class="filters-row">
+    <div class="filter-group">
+      <div class="filter-label">Department / BU</div>
+      <div class="multi-select" id="ms-dept"><div class="ms-trigger" onclick="toggleMS('ms-dept')"><span id="ms-dept-lbl">All</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></div><div class="ms-dropdown" id="ms-dept-dd"></div></div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Year</div>
+      <div class="multi-select" id="ms-year"><div class="ms-trigger" onclick="toggleMS('ms-year')"><span id="ms-year-lbl">All</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></div><div class="ms-dropdown" id="ms-year-dd"></div></div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Quarter</div>
+      <div class="multi-select" id="ms-qtr"><div class="ms-trigger" onclick="toggleMS('ms-qtr')"><span id="ms-qtr-lbl">All</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></div><div class="ms-dropdown" id="ms-qtr-dd"></div></div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Month</div>
+      <div class="multi-select" id="ms-month"><div class="ms-trigger" onclick="toggleMS('ms-month')"><span id="ms-month-lbl">All</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></div><div class="ms-dropdown" id="ms-month-dd"></div></div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Owner</div>
+      <div class="multi-select" id="ms-owner"><div class="ms-trigger" onclick="toggleMS('ms-owner')"><span id="ms-owner-lbl">All</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></div><div class="ms-dropdown" id="ms-owner-dd"></div></div>
+    </div>
+    <div class="filter-group" style="justify-content:flex-end;">
+      <div class="filter-label" style="visibility:hidden;">Reset</div>
+      <button id="reset-btn" onclick="resetAllFilters()" title="Clear all filters">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Clock + Sync -->
+  <div class="header-right">
+    <div id="live-time"></div>
+    <div id="live-date"></div>
+    <span class="sync-badge" id="sync-badge">&#10003; Live Sync</span>
+    <div style="display:flex;gap:5px;margin-top:2px;align-items:center;">
+      <button onclick="fetchFromSheet()" title="Pull latest data from Google Sheet now" style="background:#1a5276;border:none;border-radius:5px;padding:3px 9px;font-size:10px;color:#fff;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:4px;">&#8635; Refresh</button>
+      <button onclick="showSetupModal()" style="background:rgba(26,82,118,0.1);border:1px solid #b8d4eb;border-radius:5px;padding:3px 9px;font-size:10px;color:#1a5276;cursor:pointer;font-weight:600;">&#9881; Sheet Setup</button>
+    </div>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div id="layout">
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Navigation</div>
+      <div class="nav-item active" id="nav-dashboard" onclick="switchTab('dashboard',this)">
+        <span class="ni">&#9783;</span> Dashboard
+      </div>
+      <div class="nav-item" id="nav-actionitems" onclick="switchTab('actionitems',this)">
+        <span class="ni">&#9776;</span> Action Items
+      </div>
+    </div>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-footer">
+      Created By:<strong>Aa. Waqaas</strong>
+
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- DASHBOARD TAB -->
+    <div class="tab-panel active" id="panel-dashboard">
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="charts-row charts-3">
+        <div class="chart-card">
+          <div class="chart-card-title">&#9685; Action Status Breakdown<span>What state are each action item in?</span></div>
+          <div class="chart-wrap" style="height:220px"><canvas id="chart-status" role="img" aria-label="Status distribution"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">&#9636; Workload by Department<span>Which teams carry the most action items?</span></div>
+          <div class="chart-wrap" style="height:220px"><canvas id="chart-dept" role="img" aria-label="Actions by department"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">&#9632; Workload by Owner<span>Who is responsible for the most action items?</span></div>
+          <div class="chart-wrap" style="height:220px"><canvas id="chart-owner" role="img" aria-label="Actions by owner"></canvas></div>
+        </div>
+      </div>
+      <div class="charts-row charts-2">
+        <div class="chart-card">
+          <div class="chart-card-title">&#9646; Monthly Performance Trend<span>Planned vs Closed vs Delayed — per month</span></div>
+          <div class="chart-wrap" style="height:240px"><canvas id="chart-monthly" role="img" aria-label="Monthly trend"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-title">&#9608; Quarterly Performance<span>Planned vs Closed vs Delayed — per quarter</span></div>
+          <div class="chart-wrap" style="height:240px"><canvas id="chart-qtr" role="img" aria-label="Quarterly overview"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTION ITEMS TAB -->
+    <div class="tab-panel" id="panel-actionitems">
+      <!-- DETAIL FORM -->
+      <div id="form-wrap">
+        <div class="form-hdr">
+          <span style="font-size:18px">&#9741;</span>
+          <span class="form-hdr-title">Action Detail</span>
+          <span class="form-ref-badge" id="frm-ref-badge"></span>
+          <button class="form-close" onclick="closeForm()">&#10005;</button>
+        </div>
+        <div class="form-body">
+          <div class="fg"><label>Ref #</label><input id="f-ref" readonly></div>
+          <div class="fg"><label>Department / BU</label><input id="f-dept"></div>
+          <div class="fg full"><label>Action Title</label><input id="f-title"></div>
+          <div class="fg full"><label>Action Description</label><textarea id="f-desc"></textarea></div>
+          <div class="fg full"><label>Action Done / Comments</label><textarea id="f-comments" placeholder="Add progress notes, updates or comments here..."></textarea></div>
+          <div class="fg"><label>Owner</label><input id="f-owner"></div>
+          <div class="fg"><label>Status</label>
+            <select id="f-status">
+              <option>Not Started</option><option>On-Going</option><option>On Hold</option><option>Closed</option><option>Delayed</option><option>Cancelled</option>
+            </select>
+          </div>
+          <div class="fg"><label>Planned Date</label><input type="date" id="f-planned"></div>
+          <div class="fg"><label>Close Date</label><input type="date" id="f-closedate"></div>
+        </div>
+        <div class="form-footer">
+          <button class="btn-cancel" onclick="closeForm()">Cancel</button>
+          <button class="btn-save" onclick="saveForm()">&#128190; Save Changes</button>
+        </div>
+      </div>
+
+      <!-- TABLE -->
+      <div class="table-section">
+        <div class="table-toolbar">
+          <span class="table-toolbar-title">&#9783; Action Items</span>
+          <span class="row-count" id="row-count"></span>
+          <div class="search-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5a7080" stroke-width="2.5" style="position:absolute;left:8px;top:50%;transform:translateY(-50%)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="tbl-search" type="text" placeholder="Search anything..." oninput="renderTable()">
+          </div>
+          <button class="add-btn" onclick="addRow()">+ Add Row</button>
+        </div>
+        <div class="tbl-wrap">
+          <table id="action-table">
+            <thead>
+              <tr>
+                <th onclick="sortBy('ref')">Ref # &#8597;</th>
+                <th onclick="sortBy('dept')">Dept/BU &#8597;</th>
+                <th onclick="sortBy('title')" style="min-width:160px">Action Title &#8597;</th>
+                <th style="min-width:190px">Description</th>
+                <th onclick="sortBy('owner')">Owner &#8597;</th>
+                <th onclick="sortBy('planned')">Planned Date &#8597;</th>
+                <th onclick="sortBy('actual')">Close Date &#8597;</th>
+                <th onclick="sortBy('status')">Status &#8597;</th>
+                <th style="width:36px"></th>
+              </tr>
+              <tr id="col-filter-row">
+                <th><input class="col-filter" data-col="ref" placeholder="Filter..." oninput="applyColFilters()"></th>
+                <th><input class="col-filter" data-col="dept" placeholder="Filter..." oninput="applyColFilters()"></th>
+                <th><input class="col-filter" data-col="title" placeholder="Filter..." oninput="applyColFilters()"></th>
+                <th><input class="col-filter" data-col="desc" placeholder="Filter..." oninput="applyColFilters()"></th>
+                <th><input class="col-filter" data-col="owner" placeholder="Filter..." oninput="applyColFilters()"></th>
+                <th><input class="col-filter" data-col="planned" placeholder="Filter..." oninput="applyColFilters()"></th>
+                <th><input class="col-filter" data-col="actual" placeholder="Filter..." oninput="applyColFilters()"></th>
+                <th>
+                  <select class="col-filter" data-col="status" onchange="applyColFilters()" style="width:100%">
+                    <option value="">All</option>
+                    <option>Not Started</option><option>On-Going</option><option>On Hold</option><option>Closed</option><option>Delayed</option><option>Cancelled</option>
+                  </select>
+                </th>
+                <th><button title="Clear column filters" onclick="clearColFilters()" style="background:none;border:none;cursor:pointer;color:#c0392b;font-size:13px;padding:2px 4px;">&#10005;</button></th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const DATA=[
+{"month":"Mar","monthNum":3,"year":2014,"quarter":"Q1","ref":"AI000001","dept":"HR","title":"Study Resources Salaries","desc":"Make full company Analysis for salaries and market analysis","owner":"H. Alanazi","flag":"Normal","status":"Not Started","planned":"31-Mar-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000002","dept":"HR","title":"Job Requisition Form","desc":"Finalize the Job requisition form and its procedure","owner":"A. Alsaed","flag":"Normal","status":"Not Started","planned":"31-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000003","dept":"Presales","title":"Lenel Partnership","desc":"Start Lenel partnership details with Mohammed Hindawi","owner":"M. Ghanem","flag":"Normal","status":"Not Started","planned":"31-Jan-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000172","dept":"Mgt","title":"Boost Sales","desc":"Identify list of products","owner":"M. Ghanem","flag":"Normal","status":"Not Started","planned":"18-Mar-26","actual":"02-Jan-26","comments":"let houssam create products list for prequalification and profile"},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000086","dept":"Mgt","title":"Restructuring Activities","desc":"Create Assessment Criteria","owner":"M. Ghanem","flag":"Normal","status":"Not Started","planned":"02-Apr-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000087","dept":"Mgt","title":"Restructuring Activities","desc":"Perform Assessment Sessions","owner":"M. Ghanem","flag":"Normal","status":"Not Started","planned":"02-Apr-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000089","dept":"Mgt","title":"Restructuring Activities","desc":"Restructure organization","owner":"M. Ghanem","flag":"Normal","status":"Not Started","planned":"02-Apr-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000092","dept":"Mgt","title":"Restructuring Activities","desc":"Update Resources Database","owner":"M. Ghanem","flag":"Normal","status":"Not Started","planned":"02-Apr-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000094","dept":"Mgt","title":"Restructuring Activities","desc":"Set Selection Criteria","owner":"M. Ghanem","flag":"Normal","status":"Not Started","planned":"02-Apr-26","actual":"","comments":""},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000004","dept":"Mgt","title":"Hatco Agreement","desc":"Seek Mhd Jammoul support to get Hatco contract signed","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"07-Dec-25","actual":"","comments":"need to visit Jammoul"},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000005","dept":"Mgt","title":"SCT Frame agreement","desc":"Prepare a draft for partnership for SCT services","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"04-Dec-25","actual":"","comments":"anti-theft cabinet contract"},
+{"month":"Nov","monthNum":11,"year":2025,"quarter":"Q4","ref":"AI000006","dept":"Mgt","title":"Alrajhi Mehwar iqtisad","desc":"Fix the relation with Alrajhi by calling Saad alsultan","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"25-Nov-25","actual":"","comments":"keep following"},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000007","dept":"Sales","title":"EDU2 Auditorium","desc":"Follow auditorium release mid december","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"15-Dec-25","actual":"","comments":"keep following"},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000008","dept":"Sales","title":"EDU2 Data Center","desc":"Follow Data center release mid december","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"15-Dec-25","actual":"","comments":"keep following"},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000010","dept":"Mgt","title":"Financing Opportunity","desc":"Finalize financing with Lindo","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"04-Dec-25","actual":"","comments":"abdulrahman Ali needs to provide the remaining documents"},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000011","dept":"ICT/ELV","title":"CW ORG CHART","desc":"Mohammad Imad needs to finalize the CW org chart for civil work team","owner":"M. TAHA","flag":"Urgent","status":"On-Going","planned":"","actual":"","comments":""},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000012","dept":"ICT/ELV","title":"C2 certification","desc":"Mohammed Taha to undergo C2 certification composed of 4 certifications","owner":"M. TAHA","flag":"Normal","status":"On-Going","planned":"22-Dec-25","actual":"","comments":"Mohammed Taha completed the four certificates. Still need permit to travel to Jazan."},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000013","dept":"Mgt","title":"D7 Supplier contract","desc":"Send draft to Ismail company (hatem) and invite for a meeting","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000014","dept":"Mgt","title":"Dimensions","desc":"find M.Ghaem to always measure presales performance with respect to invested amount","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"15-Jan-26","actual":"","comments":""},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000015","dept":"Mgt","title":"PSI Booth","desc":"Nuha needs to update the design progress for PSI booth and the identified designer.","owner":"N. Hammoud","flag":"Urgent","status":"On Hold","planned":"24-Feb-26","actual":"","comments":"Postponed to Nov"},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000016","dept":"Mgt","title":"Mohammed for VPMC","desc":"Schedule a meeting with Mohammed regarding VPMC.","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"24-Feb-26","actual":"","comments":""},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000019","dept":"Sales","title":"D7 Legacy Arrangement","desc":"Nuha to arrange the legacy of D7","owner":"N. Hammoud","flag":"Urgent","status":"On Hold","planned":"26-Feb-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000020","dept":"Proc","title":"Process PR/PO","desc":"Build suppliers digital map using google maps","owner":"J. Malik","flag":"Normal","status":"On-Going","planned":"27-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000021","dept":"Proc","title":"VAT Clearance Companies","desc":"Need to collect the data of companies interested to clear the VAT invoices","owner":"J. Malik","flag":"Normal","status":"On-Going","planned":"20-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000022","dept":"Proc","title":"Warehouse Required","desc":"Warehouse required in Riyadh 50 sqr m to 200 sqr m","owner":"J. Malik","flag":"Normal","status":"On-Going","planned":"30-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000023","dept":"Proc","title":"Subcon Issues","desc":"Need to solve the problem of some subcons, Hazaa Company","owner":"J. Malik","flag":"Normal","status":"On-Going","planned":"09-Jan-26","actual":"","comments":"Need record and guidance on the said activity"},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000024","dept":"Proc","title":"Hiring Of Pakistanies","desc":"Need to finalise the plan with Mr. Ahmad alSaed HR","owner":"A. Alsaed","flag":"Normal","status":"On-Going","planned":"01-Feb-26","actual":"","comments":"Still working on it along with Mr. Ahmad"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000025","dept":"Proc","title":"Fibre Work Neom","desc":"Waiting to receive the contracts and requirements of NEOM project","owner":"M. Ali","flag":"Normal","status":"On-Going","planned":"31-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000026","dept":"Proc","title":"Process PR/PO Templates","desc":"Need to create all the documents, templates, drafts related to PO template","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"27-Jan-26","actual":"","comments":"Ghanem to release the document to all BU managers"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000027","dept":"HR","title":"KPIs","desc":"make session with PMO and HR to set the KPIs for the whole company","owner":"A. Alsaed","flag":"Urgent","status":"On-Going","planned":"15-Jan-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000032","dept":"HR","title":"Abbass Basri Recruitment","desc":"Follow abbass recruitment","owner":"H. Alanazi","flag":"Urgent","status":"On-Going","planned":"09-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000033","dept":"HR","title":"Nayef KHreisi Recruitment","desc":"Follow Nayef Khreisi recruitment","owner":"H. Alanazi","flag":"Urgent","status":"On Hold","planned":"09-Mar-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000034","dept":"HR","title":"Accountant CVs","desc":"identify candidate for accountant","owner":"H. Alanazi","flag":"Urgent","status":"On-Going","planned":"05-Apr-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000035","dept":"HR","title":"Finance Manager CVs","desc":"identify candidate for finance manager","owner":"H. Alanazi","flag":"Urgent","status":"On-Going","planned":"05-Apr-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000036","dept":"HR","title":"Dpt. Meetings","desc":"Schedule weekly meetings with each department head","owner":"H. Alanazi","flag":"Urgent","status":"On-Going","planned":"05-Apr-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000037","dept":"HR","title":"HR templates","desc":"Haifa needs to finalize all HR templates (New version with new style)","owner":"H. Alanazi","flag":"Urgent","status":"On-Going","planned":"05-Apr-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000038","dept":"HR","title":"Arman Case","desc":"finalize arman case with all possible means","owner":"H. Alanazi","flag":"Urgent","status":"On-Going","planned":"04-Mar-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000040","dept":"ICT/ELV","title":"BTC Wifi","desc":"Need to confirm PO & Contract and invoice issuance","owner":"K. Kittaneh","flag":"Urgent","status":"On-Going","planned":"10-Jan-26","actual":"","comments":"The PO is available on the drive"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000041","dept":"ICT/ELV","title":"Sofrecom Contract","desc":"Need to finalize sofrecom contract and share it with Elie Daccash","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"10-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000043","dept":"HR","title":"Company KPI's","desc":"make session with PMO and HR to set the KPIs for the whole company","owner":"K. Kittaneh","flag":"Urgent","status":"On-Going","planned":"03-Jan-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000044","dept":"Mgt","title":"Uncollected Invoices","desc":"Please collect all tax invoice from subcon and suppliers","owner":"K. Kittaneh","flag":"Urgent","status":"On-Going","planned":"","actual":"","comments":""},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000045","dept":"Finance","title":"Uncollected invoices","desc":"Khalid needs to follow subcons to share the invoices related to amounts paid","owner":"A. Kittaneh","flag":"Urgent","status":"On-Going","planned":"25-Feb-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000046","dept":"Odoo","title":"Charts of accounts","desc":"Charts of accounts - confirm the sheet with Mr.Ghanem","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"27-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000047","dept":"Odoo","title":"PPR","desc":"Providing the PPR sheet Prepared by Mr. Ghanem","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"22-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000048","dept":"Odoo","title":"HR App","desc":"HR Application purchase - confirmation on purchase","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"22-Jan-26","actual":"","comments":""},
+{"month":"Apr","monthNum":4,"year":2026,"quarter":"Q2","ref":"AI000049","dept":"Odoo","title":"Product Category","desc":"Product category excel needs to be provided to reflect on the project app","owner":"M. Ghanem","flag":"Urgent","status":"On-Going","planned":"","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000050","dept":"Finance","title":"Petty Cash Balance","desc":"Abdulrahman needs to create the unrecovered petty cash amounts","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"10-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000051","dept":"Finance","title":"Taxable Invoices","desc":"Abdulrahman needs to create the uncollected tax Invoices sheet","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"10-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000052","dept":"Sales","title":"JCDC lead","desc":"Check with mohammed arshad how to move forward in JCDC","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"12-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000053","dept":"Sales","title":"Abtech","desc":"Establish direct and firm relation with Bawani","owner":"N. Alalfi","flag":"Normal","status":"On-Going","planned":"15-Jan-26","actual":"","comments":"check the Code C with marwan"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000054","dept":"Sales","title":"MIS","desc":"Contact Ali Samir from MIS and make good connection","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"15-Jan-26","actual":"","comments":"check with Louai about Ali Samir"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000055","dept":"Sales","title":"Hatco","desc":"Visit Mohammed jammoul for condolescence","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"15-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000056","dept":"Sales","title":"Safary","desc":"landscape submit quote to safary","owner":"N. Alalfi","flag":"Normal","status":"On-Going","planned":"15-Jan-26","actual":"","comments":"Project On hold"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000058","dept":"Sales","title":"MEP Project","desc":"get contact Ahmed yaqoob Cap france","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"15-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000059","dept":"Sales","title":"FTC Project Erqah","desc":"Nabeel needs to add ftc project and submit Quotation to hatim ladeeb, Erqah","owner":"N. Alalfi","flag":"Normal","status":"On-Going","planned":"15-Jan-26","actual":"","comments":"Waiting for PO"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000060","dept":"Sales","title":"Metro line 7","desc":"Contact Nesma / We Build / Salini","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"15-Jan-26","actual":"","comments":"Need mobile updates"},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000064","dept":"Sales","title":"Project Focus","desc":"Investigate official government sector announcement for 2026 KSA budget","owner":"N. Alalfi","flag":"Normal","status":"On-Going","planned":"05-Feb-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000066","dept":"Presales","title":"Registration Doc.","desc":"Provide list of companies that will award FTC with certifications","owner":"H. Ibrahim","flag":"Normal","status":"On Hold","planned":"20-Jan-26","actual":"","comments":"reminder on 19-Jan"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000072","dept":"D7","title":"Hire Sales Team","desc":"Recruit 5 salespersons (3F / 2M)","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"30-Jan-26","actual":"","comments":"Nuha, Abrar identified, 3 to go"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000073","dept":"D7","title":"Workshops Contract","desc":"Sign contracts with 4 workshops","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"30-Jan-26","actual":"","comments":"Mhd, Hatem, Yasser, Hassan"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000074","dept":"D7","title":"Contract Design Houses","desc":"Sign contracts with 2-3 design houses","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"30-Jan-26","actual":"","comments":"Osmose, India, Egypt"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000075","dept":"D7","title":"Supplier Frameworks","desc":"Sign supplier agreements","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"15-Jan-26","actual":"","comments":"contract draft available waiting confirmation"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000076","dept":"D7","title":"BU Vision & Strategy","desc":"Set vision, mission, operating model","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"20-Jan-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000077","dept":"D7","title":"Resource Capability Dev.","desc":"Upskill resources & track KPIs","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"30-Jan-26","actual":"","comments":"Ghanem & HR support needed"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000078","dept":"D7","title":"Agencies Agreements","desc":"Sign agreements with major agencies","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"30-Jan-26","actual":"","comments":""},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000079","dept":"D7","title":"Market Penetration","desc":"Introduce D7 to key local market players","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"28-Feb-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000080","dept":"D7","title":"Doc. Standardization","desc":"Revise templates (Design Brief, PO, Contracts, Quotation)","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"20-Jan-26","actual":"","comments":"Draft provided waiting confirmation"},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000081","dept":"D7","title":"Dpt. Identity Revamp","desc":"Launch new identity, website & profile","owner":"N. Hammoud","flag":"Normal","status":"On Hold","planned":"15-Feb-26","actual":"","comments":"Sarah agreement to be finalized"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000083","dept":"D7","title":"Pipeline & Doc. Control","desc":"Update drive, pipeline & trackers","owner":"O. Husseini","flag":"Normal","status":"On Hold","planned":"17-Jan-26","actual":"","comments":""},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000084","dept":"Admin","title":"Prequalification Doc","desc":"Identify the projects from Executed projects sheet and find supporting documents","owner":"A. Attar","flag":"Normal","status":"On-Going","planned":"15-Feb-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000090","dept":"Mgt","title":"Vacant Positions","desc":"Identify Vacant Positions","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"17-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000091","dept":"Mgt","title":"Terminate Bad Apples","desc":"Terminate Bad apples","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"17-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000169","dept":"Mgt","title":"Develop Clients Database","desc":"Develop Clients Database","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"17-Mar-26","actual":"","comments":"database created, need to challenge sales team"},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000207","dept":"Mgt","title":"Fixed Asset Register","desc":"Fixed Asset Register","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":"need to see the progress on this subject"},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000210","dept":"Mgt","title":"Asset Custody Database","desc":"Asset custody database","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":"need to see the progress on this subject"},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000176","dept":"Mgt","title":"Set Resources KPIs","desc":"Set resources KPIs","owner":"Abrar H.","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000177","dept":"Mgt","title":"Performance Appraisal","desc":"Set Performance appraisal","owner":"Abrar H.","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000178","dept":"Mgt","title":"Perf. Review Plan","desc":"Set Performance Review Plan","owner":"Abrar H.","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000179","dept":"Mgt","title":"Company Policy","desc":"Company Policy","owner":"H. Alanazi","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000180","dept":"Mgt","title":"NDA Signature","desc":"NDA Signature","owner":"H. Alanazi","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000181","dept":"Mgt","title":"Contracts Review","desc":"Contracts review","owner":"H. Alanazi","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000184","dept":"Mgt","title":"Vacations Balance","desc":"Vacations Balance","owner":"H. Alanazi","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000190","dept":"Mgt","title":"Project Progress Reports","desc":"Project Progress Reports","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000191","dept":"Mgt","title":"Project Summary Reports","desc":"Project summary reports","owner":"M. Ghanem","flag":"Normal","status":"On-Going","planned":"18-Mar-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000194","dept":"Sales","title":"BD Hiring","desc":"finalize the business development eng. Job description","owner":"N. Alalfi","flag":"Normal","status":"On-Going","planned":"30-Mar-26","actual":"","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000187","dept":"Mgt","title":"Executed & Ongoing projects","desc":"Executed & Ongoing projects","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000188","dept":"Mgt","title":"Project schedules","desc":"Project schedules","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000192","dept":"Mgt","title":"Action items list per project","desc":"Action items list per project","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000193","dept":"Mgt","title":"Global Action Items List","desc":"Global Action Items List","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000195","dept":"Mgt","title":"Delayed projects recovery plans","desc":"Delayed projects recovery plans","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000199","dept":"Mgt","title":"Projects financials","desc":"Projects financials","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000200","dept":"Mgt","title":"Projects cash flow","desc":"Projects cash flow","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000201","dept":"Mgt","title":"Global Cash Flow Statement","desc":"Global Cash Flow Statement","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000202","dept":"Mgt","title":"Payment Request Process","desc":"Payment Request Process","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000203","dept":"Mgt","title":"Invoices template","desc":"Invoices template","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000204","dept":"Mgt","title":"Ageing Report","desc":"Ageing Report","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000085","dept":"Mgt","title":"Build Resources Database","desc":"Build Resources Database","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000088","dept":"Mgt","title":"Build current Org. Chart","desc":"Build current Org. Chart","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000093","dept":"Mgt","title":"Build job descriptions","desc":"Build job descriptions","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000095","dept":"Mgt","title":"Identify business verticals","desc":"Identify business verticals","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000096","dept":"Mgt","title":"Arrange Prequalification Doc.","desc":"Arrange Prequalification Doc.","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000097","dept":"Mgt","title":"Company Sales Target","desc":"Company Sales Target ($)","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000170","dept":"Mgt","title":"Develop Sales Pipeline","desc":"Develop Sales Pipeline","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000171","dept":"Mgt","title":"Engage Vendors and suppliers","desc":"Engage Vendors and suppliers","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"02-Jan-26","actual":"02-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000098","dept":"Admin","title":"Prequalification Doc","desc":"Attar & Abrar need to finalize the prequalification document","owner":"Abrar H.","flag":"Normal","status":"Closed","planned":"18-Jan-26","actual":"18-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000099","dept":"D7","title":"Hire Production Technician","desc":"Recruit production technician","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"07-Jan-26","actual":"07-Jan-26","comments":"Bassam hired"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000100","dept":"D7","title":"Annual Target Setting","desc":"Set turnover, budget & cashflow (10M SAR - 2026)","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"05-Jan-26","actual":"05-Jan-26","comments":"5M is confirmed by Mgt, 10M after sales hiring"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000101","dept":"D7","title":"Terminate Bushra Account","desc":"Nuha Needs to terminate bushra account and close the contract","owner":"N. Hammoud","flag":"Urgent","status":"Closed","planned":"31-Jan-26","actual":"31-Jan-26","comments":"Boshra last working day is 31/1"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000102","dept":"Presales","title":"King Salman Medical City","desc":"Submit Technical & financial proposal","owner":"H. Ibrahim","flag":"Critical","status":"Closed","planned":"22-Jan-26","actual":"22-Jan-26","comments":"It has been uploaded to the Etimad platform"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000103","dept":"Presales","title":"Erga project","desc":"Submit Technical & financial proposal","owner":"H. Ibrahim","flag":"Critical","status":"Closed","planned":"12-Jan-26","actual":"12-Jan-26","comments":"Delivered"},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000104","dept":"Presales","title":"Suppliers Database","desc":"Provide list of companies that will support FTC with Quotations","owner":"H. Ibrahim","flag":"Normal","status":"Closed","planned":"08-Mar-26","actual":"08-Mar-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000105","dept":"Sales","title":"Porta cabin project","desc":"need to get Ahmed mansor quote","owner":"H. Ibrahim","flag":"Normal","status":"Closed","planned":"15-Jan-26","actual":"15-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000106","dept":"Sales","title":"Abrar Training","desc":"Houssam Ibrahim needs to train abrar on Etimad Platform","owner":"H. Ibrahim","flag":"Normal","status":"Closed","planned":"25-Jan-26","actual":"25-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000107","dept":"Finance","title":"Aging Sheet","desc":"Abdulrahman needs to create the aging sheet for management","owner":"A. Ibrahim","flag":"Normal","status":"Closed","planned":"10-Jan-26","actual":"10-Jan-26","comments":"Sent to Mohammed Ghanem by 4PM."},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000108","dept":"Finance","title":"Uncollected invoices","desc":"Abdulrahman needs to create the uncollected Invoices sheet","owner":"A. Ibrahim","flag":"Normal","status":"Closed","planned":"10-Jan-26","actual":"10-Jan-26","comments":"Sent to Mohammed Ghanem."},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000109","dept":"Finance","title":"Petty Cash Balance","desc":"Abdulrahman needs to create the unrecovered petty cash amounts","owner":"A. Ibrahim","flag":"Normal","status":"Closed","planned":"10-Jan-26","actual":"10-Jan-26","comments":"Completed and sent to Mohammed Ghanem."},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000110","dept":"Finance","title":"Taxable Invoices","desc":"Abdulrahman needs to create the uncollected tax Invoices sheet","owner":"A. Ibrahim","flag":"Normal","status":"Closed","planned":"10-Jan-26","actual":"10-Jan-26","comments":"Sent to Mohammed Ghanem."},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000111","dept":"Finance","title":"Aging Sheet AP/AR","desc":"Abdulrahman needs to create the aging sheet for AP/AR account payable","owner":"A. Ibrahim","flag":"Normal","status":"Closed","planned":"15-Jan-26","actual":"15-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000112","dept":"Finance","title":"Uncollected invoices","desc":"Abdulrahman needs to create the uncollected Invoices sheet","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"10-Jan-26","actual":"10-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000113","dept":"TCW","title":"SCAR Closure","desc":"Need to close the SCAR for all mobily Huawei sites","owner":"R. Ibrahim","flag":"Urgent","status":"Closed","planned":"15-Jan-26","actual":"15-Jan-26","comments":"February week 2 will close it"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000114","dept":"HR","title":"Sick Employee","desc":"Finalize the subject of sick employee and let him travel if needed","owner":"A. Alsaed","flag":"Critical","status":"Closed","planned":"11-Jan-26","actual":"11-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000115","dept":"HR","title":"Training Certificates","desc":"need to arrange all training certificates for all staff on drive","owner":"Abrar H.","flag":"Normal","status":"Closed","planned":"11-Jan-26","actual":"11-Jan-26","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000116","dept":"HR","title":"Omar haddad Joining","desc":"Starting date shall be 7-Mar, need email account","owner":"H. Alanazi","flag":"Urgent","status":"Closed","planned":"05-Mar-26","actual":"05-Mar-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000117","dept":"Proc","title":"Process PR/PO","desc":"Need to create all the documents, templates, drafts related to PO process","owner":"J. Malik","flag":"Normal","status":"Closed","planned":"08-Jan-26","actual":"25-Jan-26","comments":"Submitted With Mr. Ghanem"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000118","dept":"Proc","title":"Process PR/PO Meeting","desc":"Need to conduct meeting to confirm final process","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"07-Jan-26","actual":"07-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000119","dept":"Proc","title":"Fibre Work Neom","desc":"Contact with Mr. Marwan Ali for the machinery requirement","owner":"J. Malik","flag":"Normal","status":"Closed","planned":"08-Jan-26","actual":"08-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000120","dept":"Proc","title":"Establish PR/PO Process","desc":"Establish the PR/PO process, Need to add the presence of PMO in the process","owner":"M. Imad","flag":"Normal","status":"Closed","planned":"06-Jan-26","actual":"06-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000121","dept":"Proc","title":"Proc. Database","desc":"Create a database that covers suppliers contact details and their service type","owner":"J. Malik","flag":"Normal","status":"Closed","planned":"11-Jan-26","actual":"11-Jan-26","comments":"Done"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000122","dept":"Proc","title":"PPE","desc":"Collect Nokia PPE & provide related photos along with handover forms","owner":"J. Malik","flag":"Normal","status":"Closed","planned":"06-Jan-26","actual":"06-Jan-26","comments":"Done"},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000125","dept":"Proc","title":"Cars purchase for field team","desc":"abdulrahman ali needs to prepare the papers to submit the request at car agency","owner":"A. Ali","flag":"Urgent","status":"Closed","planned":"08-Mar-26","actual":"08-Mar-26","comments":""},
+{"month":"Nov","monthNum":11,"year":2025,"quarter":"Q4","ref":"AI000126","dept":"Mgt","title":"CW Contractor","desc":"Contract shared with Raqmiyat waiting signature","owner":"M. Ghanem","flag":"Normal","status":"Closed","planned":"23-Nov-25","actual":"23-Nov-25","comments":"waiting hatem feedback"},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000127","dept":"Sales","title":"D7 Company Profile","desc":"Nuha needs to contact Sarah Ksaybi to collect company profiles templates","owner":"N. Hammoud","flag":"Critical","status":"Closed","planned":"05-Dec-25","actual":"05-Dec-25","comments":"Budget determination by Mhd Ghanem for sara, can be 5000SAR"},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000128","dept":"Presales","title":"Hafr Al-Batin Tender","desc":"2 tenders of tents in arar and Hafr Baten","owner":"W. Dabbas","flag":"Urgent","status":"Closed","planned":"01-Dec-25","actual":"05-Dec-25","comments":"The prices have been submitted and we are awaiting the response"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000057","dept":"Sales","title":"BTC Hayel","desc":"Need to get contact Heshem Ghazali","owner":"i. jaarah","flag":"Normal","status":"Cancelled","planned":"15-Jan-26","actual":"","comments":""},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000009","dept":"Sales","title":"Talmuda University","desc":"Follow Talmuda University release mid december","owner":"M. Ghanem","flag":"Normal","status":"Cancelled","planned":"15-Dec-25","actual":"15-Dec-25","comments":"keep following, pushed brightgates to find an access"},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000163","dept":"Presales","title":"Alkhrafi project","desc":"Submit Technical & financial proposal","owner":"H. Ibrahim","flag":"Critical","status":"Cancelled","planned":"15-Jan-26","actual":"15-Jan-26","comments":""},
+{"month":"Jan","monthNum":1,"year":2026,"quarter":"Q1","ref":"AI000164","dept":"Sales","title":"BTC","desc":"Alola - M.Ghanem call walied hassona","owner":"M. Ghanem","flag":"Normal","status":"Cancelled","planned":"15-Jan-26","actual":"15-Jan-26","comments":"Not Important"},
+{"month":"Nov","monthNum":11,"year":2025,"quarter":"Q4","ref":"AI000165","dept":"Sales","title":"Dhahran Compound","desc":"Follow Dani Nehmeh for Dhahran Compound project","owner":"M. Ghanem","flag":"Urgent","status":"Cancelled","planned":"19-Nov-25","actual":"","comments":"waiting feedback"},
+{"month":"Nov","monthNum":11,"year":2025,"quarter":"Q4","ref":"AI000166","dept":"Sales","title":"D7 Company Profile","desc":"Nuha needs to contact bushra to collect company profiles templates","owner":"N. Hammoud","flag":"Critical","status":"Cancelled","planned":"30-Nov-25","actual":"30-Nov-25","comments":"Budget determination by Mhd Ghanem for sara"},
+{"month":"Nov","monthNum":11,"year":2025,"quarter":"Q4","ref":"AI000167","dept":"Sales","title":"Cladding Project","desc":"Follow Ahmed Shahine for cladding project for Bafco 11MSAR","owner":"Ahmed Sh.","flag":"Urgent","status":"Cancelled","planned":"18-Nov-25","actual":"18-Nov-25","comments":"traveling to lebanon, ghanem to follow"},
+{"month":"Dec","monthNum":12,"year":2025,"quarter":"Q4","ref":"AI000168","dept":"Sales","title":"Hamad Alrsheid","desc":"Arrange for a meeting with Hamad Alrsheid","owner":"M. Ghanem","flag":"Urgent","status":"Cancelled","planned":"12-Dec-25","actual":"12-Dec-25","comments":""},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000018","dept":"Sales","title":"Exhibitions list update","desc":"Nuha to scan the same exhibitions and review the list of participant companies","owner":"N. Hammoud","flag":"Urgent","status":"Cancelled","planned":"25-Feb-26","actual":"","comments":""},
+{"month":"Mar","monthNum":3,"year":2026,"quarter":"Q1","ref":"AI000030","dept":"HR","title":"Recruitment Follow-up","desc":"Prepare job offer for Omar Haddad, conduct interviews","owner":"H. Alanazi","flag":"Urgent","status":"Cancelled","planned":"07-Mar-26","actual":"","comments":""},
+{"month":"Feb","monthNum":2,"year":2026,"quarter":"Q1","ref":"AI000017","dept":"Mgt","title":"D7 Designers agreement","desc":"Meet the designers to discuss and negotiate the plan and fix the pricing","owner":"M. Ghanem","flag":"Urgent","status":"Cancelled","planned":"24-Feb-26","actual":"","comments":""}
+];
+
+let allData=[...DATA];
+let filteredData=[...allData];
+let sortCol='ref';let sortDir=1;
+let activeRowRef=null;
+let formDirty=false; // true while user is actively editing the form
+let charts={};
+let fs={dept:[],year:[],quarter:[],month:[],owner:[]};
+// Per-column filter state
+let colFilters={ref:'',dept:'',title:'',desc:'',owner:'',planned:'',actual:'',status:''};
+
+function applyColFilters(){
+  document.querySelectorAll('.col-filter').forEach(inp=>{
+    colFilters[inp.dataset.col]=inp.value.toLowerCase();
+  });
+  renderTable();
+}
+function clearColFilters(){
+  colFilters={ref:'',dept:'',title:'',desc:'',owner:'',planned:'',actual:'',status:''};
+  document.querySelectorAll('.col-filter').forEach(inp=>{inp.value='';});
+  renderTable();
+}
+
+function getFiltered(){
+  return allData.filter(r=>{
+    if(fs.dept.length&&!fs.dept.includes(r.dept))return false;
+    if(fs.year.length&&!fs.year.includes(String(r.year)))return false;
+    if(fs.quarter&&fs.quarter.length&&!fs.quarter.includes(r.quarter))return false;
+    if(fs.month.length&&!fs.month.includes(r.month))return false;
+    if(fs.owner.length&&!fs.owner.includes(r.owner))return false;
+    return true;
+  });
+}
+function getSearched(){
+  const q=(document.getElementById('tbl-search')||{value:''}).value.toLowerCase();
+  return filteredData.filter(r=>{
+    // Global search
+    if(q&&!Object.values(r).some(v=>String(v||'').toLowerCase().includes(q)))return false;
+    // Per-column filters
+    if(colFilters.ref&&!String(r.ref||'').toLowerCase().includes(colFilters.ref))return false;
+    if(colFilters.dept&&!String(r.dept||'').toLowerCase().includes(colFilters.dept))return false;
+    if(colFilters.title&&!String(r.title||'').toLowerCase().includes(colFilters.title))return false;
+    if(colFilters.desc&&!String(r.desc||'').toLowerCase().includes(colFilters.desc))return false;
+    if(colFilters.owner&&!String(r.owner||'').toLowerCase().includes(colFilters.owner))return false;
+    if(colFilters.planned&&!fmtDate(r.planned||'').toLowerCase().includes(colFilters.planned))return false;
+    if(colFilters.actual&&!fmtDate(r.actual||'').toLowerCase().includes(colFilters.actual))return false;
+    if(colFilters.status&&r.status!==colFilters.status)return false;
+    return true;
+  });
+}
+
+function buildDD(msId,key,ddId,lblId){
+  // For month: sort in calendar order; for others: sort alphabetically
+  const MON_ORDER=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let vals=[...new Set(allData.map(r=>String(r[key]||'')).filter(Boolean))];
+  if(key==='month'){
+    vals.sort((a,b)=>{const ai=MON_ORDER.indexOf(a),bi=MON_ORDER.indexOf(b);return(ai<0?99:ai)-(bi<0?99:bi);});
+  } else {
+    vals.sort();
+  }
+  const dd=document.getElementById(ddId);
+  // Preserve currently-selected values
+  const prevSel=fs[key]||[];
+  dd.innerHTML='';
+  const all=document.createElement('div');
+  all.className='ms-option select-all';
+  all.innerHTML='<input type="checkbox" id="chk-all-'+key+'"> <label for="chk-all-'+key+'">Select All</label>';
+  all.querySelector('input').addEventListener('change',e=>{
+    fs[key]=e.target.checked?[...vals]:[];
+    dd.querySelectorAll('.opt-item input').forEach(c=>c.checked=e.target.checked);
+    upLabel(key,lblId);applyFilters();
+  });
+  dd.appendChild(all);
+  vals.forEach(v=>{
+    const opt=document.createElement('div');
+    opt.className='ms-option opt-item';
+    const id='chk-'+key+'-'+v.replace(/\W/g,'_');
+    const checked=prevSel.includes(v);
+    opt.innerHTML='<input type="checkbox" id="'+id+'"'+(checked?' checked':'')+'> <label for="'+id+'">'+v+'</label>';
+    opt.querySelector('input').addEventListener('change',e=>{
+      if(e.target.checked){if(!fs[key].includes(v))fs[key].push(v);}
+      else{fs[key]=fs[key].filter(x=>x!==v);}
+      const ac=dd.querySelector('.select-all input');
+      ac.checked=fs[key].length===vals.length;
+      upLabel(key,lblId);applyFilters();
+    });
+    dd.appendChild(opt);
+  });
+  // Restore select-all state
+  const allChk=dd.querySelector('.select-all input');
+  if(allChk&&fs[key].length===vals.length&&vals.length>0) allChk.checked=true;
+}
+function upLabel(key,lblId){
+  const el=document.getElementById(lblId);if(!el)return;
+  const vals=[...new Set(allData.map(r=>String(r[key]||'')).filter(Boolean))];
+  const n=fs[key].length;
+  el.textContent=n===0||n===vals.length?'All':n===1?fs[key][0]:n+' selected';
+}
+function toggleMS(id){
+  document.querySelectorAll('.ms-dropdown').forEach(d=>{if(d.id!==id+'-dd')d.classList.remove('open');});
+  document.getElementById(id+'-dd').classList.toggle('open');
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('#form-wrap'))return; // don't close dropdowns when clicking in form
+  if(!e.target.closest('.multi-select'))document.querySelectorAll('.ms-dropdown').forEach(d=>d.classList.remove('open'));
+});
+
+function rebuildAllDropdowns(){
+  buildDD('ms-dept','dept','ms-dept-dd','ms-dept-lbl');
+  buildDD('ms-year','year','ms-year-dd','ms-year-lbl');
+  buildDD('ms-qtr','quarter','ms-qtr-dd','ms-qtr-lbl');
+  buildDD('ms-month','month','ms-month-dd','ms-month-lbl');
+  buildDD('ms-owner','owner','ms-owner-dd','ms-owner-lbl');
+}
+
+function applyFilters(){
+  filteredData=getFiltered();
+  updateKPIs();
+  renderTable();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>updateCharts()));
+  updateResetBtn();
+}
+
+function updateResetBtn(){
+  const btn=document.getElementById('reset-btn');
+  if(!btn)return;
+  const anyActive=Object.values(fs).some(v=>Array.isArray(v)&&v.length>0);
+  btn.classList.toggle('active-filters',anyActive);
+  btn.title = anyActive ? 'Active filters — click to reset all' : 'No filters active';
+}
+
+function resetAllFilters(){
+  // Clear state
+  fs={dept:[],year:[],quarter:[],month:[],owner:[]};
+  // Uncheck all checkboxes in all dropdowns
+  document.querySelectorAll('.ms-dropdown input[type=checkbox]').forEach(cb=>cb.checked=false);
+  // Reset all labels
+  const lblMap={dept:'ms-dept-lbl',year:'ms-year-lbl',quarter:'ms-qtr-lbl',month:'ms-month-lbl',owner:'ms-owner-lbl'};
+  Object.values(lblMap).forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='All';});
+  // Re-apply (shows all data)
+  filteredData=[...allData];
+  updateKPIs();updateCharts();renderTable();
+  updateResetBtn();
+  // Brief flash animation on button
+  const btn=document.getElementById('reset-btn');
+  if(btn){btn.style.background='#d5f5e3';btn.style.color='#1e8449';btn.style.borderColor='#1e8449';
+    setTimeout(()=>{btn.style.background='';btn.style.color='';btn.style.borderColor='';},600);}
+}
+
+function updateKPIs(){
+  const d=filteredData;
+  const total=d.length;
+  const closed=d.filter(r=>r.status==='Closed').length;
+  const notstart=d.filter(r=>r.status==='Not Started').length;
+  const today=new Date();
+  const delayed=d.filter(r=>{
+    if(['Closed','Cancelled'].includes(r.status))return false;
+    if(!r.planned)return false;
+    try{const p=r.planned.split('-');if(p.length!==3)return false;
+      const mMap={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+      const mm=mMap[p[1]];const dd=parseInt(p[0]);const yy=parseInt(p[2])<100?2000+parseInt(p[2]):parseInt(p[2]);
+      if(isNaN(mm)||isNaN(dd)||isNaN(yy))return false;
+      return new Date(yy,mm,dd)<today;
+    }catch(e){return false;}
+  }).length;
+  const ongoing=d.filter(r=>r.status==='On-Going').length;
+  const onhold=d.filter(r=>r.status==='On Hold').length;
+  const cancelled=d.filter(r=>r.status==='Cancelled').length;
+  const kpis=[
+    {cls:'c-total',icon:'&#128203;',label:'Total Action Items',val:total,pct:100,sub:'All tracked actions'},
+    {cls:'c-closed',icon:'&#9989;',label:'Closed Actions',val:closed,pct:total?Math.round(closed/total*100):0,sub:(total?Math.round(closed/total*100):0)+'% completion rate'},
+    {cls:'c-notstart',icon:'&#9744;',label:'Not Started',val:notstart,pct:total?Math.round(notstart/total*100):0,sub:'Pending initiation'},
+    {cls:'c-delayed',icon:'&#9888;',label:'Delayed',val:delayed,pct:total?Math.round(delayed/total*100):0,sub:'Past planned date'},
+    {cls:'c-ongoing',icon:'&#9654;',label:'On-Going',val:ongoing,pct:total?Math.round(ongoing/total*100):0,sub:'In progress'},
+    {cls:'c-onhold',icon:'&#9208;',label:'On Hold',val:onhold,pct:total?Math.round(onhold/total*100):0,sub:'Temporarily paused'},
+    {cls:'c-cancelled',icon:'&#10060;',label:'Cancelled',val:cancelled,pct:total?Math.round(cancelled/total*100):0,sub:'Discontinued'},
+  ];
+  document.getElementById('kpi-grid').innerHTML=kpis.map(k=>`
+    <div class="kpi-card ${k.cls}">
+      <div class="kpi-icon">${k.icon}</div>
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.val}</div>
+      <div class="kpi-sub">${k.sub}</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${k.pct}%"></div></div>
+    </div>`).join('');
+}
+
+/* ── Chart.js plugins — registered ONCE, not inside updateCharts ── */
+const valPlugin={
+  id:'valLabels',
+  afterDatasetsDraw(chart){
+    const {ctx,chartArea}=chart;
+    if(!chartArea)return;
+    chart.data.datasets.forEach((ds,di)=>{
+      const meta=chart.getDatasetMeta(di);
+      if(meta.hidden)return;
+      meta.data.forEach((bar,i)=>{
+        const val=ds.data[i];
+        if(!val&&val!==0)return;
+        ctx.save();
+        const isHorizBar=(chart.config.type==='bar'&&chart.options.indexAxis==='y');
+        const isVertBar=(chart.config.type==='bar'&&!isHorizBar);
+        ctx.font='600 10px Segoe UI,system-ui,sans-serif';
+        ctx.textBaseline='middle';
+        if(isHorizBar){
+          const props=bar.getProps(['x','y','base'],true);
+          const barW=props.x-props.base;
+          const labelW=ctx.measureText(val).width+8;
+          if(barW>labelW+4){ctx.fillStyle='#fff';ctx.textAlign='right';ctx.fillText(val,props.x-6,props.y);}
+          else{ctx.fillStyle='#1a2b3c';ctx.textAlign='left';ctx.fillText(val,props.x+5,props.y);}
+        } else if(isVertBar){
+          const props=bar.getProps(['x','y'],true);
+          ctx.fillStyle='#1a5276';ctx.textAlign='center';
+          const ly=props.y-8;
+          if(ly>chartArea.top+4)ctx.fillText(val,props.x,ly);
+          else{ctx.fillStyle='#fff';ctx.fillText(val,props.x,props.y+10);}
+        }
+        ctx.restore();
+      });
+    });
+  }
+};
+const doughnutLabelPlugin={
+  id:'doughnutLabels',
+  afterDraw(chart){
+    if(chart.config.type!=='doughnut')return;
+    const {ctx}=chart;
+    const ds=chart.data.datasets[0];
+    const total=ds.data.reduce((a,b)=>a+b,0);
+    if(!total)return;
+    const meta=chart.getDatasetMeta(0);
+    meta.data.forEach((arc,i)=>{
+      const val=ds.data[i];if(!val)return;
+      const pct=Math.round(val/total*100);if(pct<3)return;
+      const mid=(arc.startAngle+arc.endAngle)/2;
+      const r=arc.outerRadius;const cx=arc.x,cy=arc.y;
+      const lx1=cx+Math.cos(mid)*(r+4),ly1=cy+Math.sin(mid)*(r+4);
+      const lx2=cx+Math.cos(mid)*(r+18),ly2=cy+Math.sin(mid)*(r+18);
+      const right=Math.cos(mid)>=0;
+      ctx.save();
+      ctx.strokeStyle=ds.backgroundColor[i];ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(lx1,ly1);ctx.lineTo(lx2,ly2);ctx.lineTo(lx2+(right?13:-13),ly2);ctx.stroke();
+      ctx.fillStyle='#1a2b3c';ctx.font='bold 10px Segoe UI,system-ui,sans-serif';
+      ctx.textAlign=right?'left':'right';ctx.textBaseline='middle';
+      ctx.fillText(val+' ('+pct+'%)',lx2+(right?15:-15),ly2);
+      ctx.restore();
+    });
+  }
+};
+// Register once — safe to call multiple times, Chart.js deduplicates by id
+if(!Chart.registry.plugins.get('valLabels'))Chart.register(valPlugin);
+if(!Chart.registry.plugins.get('doughnutLabels'))Chart.register(doughnutLabelPlugin);
+
+function updateCharts(){
+  const d=filteredData;
+  const sMap={'Not Started':0,'On-Going':0,'Closed':0,'On Hold':0,'Cancelled':0,'Delayed':0};
+  d.forEach(r=>{if(r.status in sMap)sMap[r.status]++;});
+  const dMap={};d.forEach(r=>{dMap[r.dept]=(dMap[r.dept]||0)+1;});
+  const depts=Object.keys(dMap).sort((a,b)=>dMap[b]-dMap[a]).slice(0,10);
+  const oMap={};d.forEach(r=>{oMap[r.owner]=(oMap[r.owner]||0)+1;});
+  const owners=Object.keys(oMap).sort((a,b)=>oMap[b]-oMap[a]).slice(0,8);
+  const mOrder=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const mMap={};d.forEach(r=>{if(r.month)mMap[r.month]=(mMap[r.month]||0)+1;});
+  const qMap={Q1:0,Q2:0,Q3:0,Q4:0};d.forEach(r=>{if(r.quarter in qMap)qMap[r.quarter]++;});
+
+  function mk(id,cfg){
+    const el=document.getElementById(id);
+    if(!el)return;
+    if(charts[id]){
+      // Pin the canvas to its current pixel size before destroying
+      // so it doesn't collapse to 0 while the new chart initialises
+      el.style.width=el.offsetWidth+'px';
+      el.style.height=el.offsetHeight+'px';
+      charts[id].destroy();
+      delete charts[id];
+    }
+    charts[id]=new Chart(el,cfg);
+    // Release the pinned size so Chart.js can manage it responsively
+    el.style.width='';
+    el.style.height='';
+  }
+
+  /* ── STATUS DOUGHNUT: legend shows count inline ── */
+  const sLabels=Object.keys(sMap);
+  const sVals=Object.values(sMap);
+  const sBg=['#7f8c8d','#2980b9','#1e8449','#d68910','#884ea0','#c0392b'];
+  /* Doughnut with external slice labels using lines */
+  const doughnutLabelPlugin={
+    id:'doughnutLabels',
+    afterDraw(chart){
+      if(chart.config.type!=='doughnut')return;
+      const {ctx,chartArea}=chart;
+      const ds=chart.data.datasets[0];
+      const total=ds.data.reduce((a,b)=>a+b,0);
+      if(!total)return;
+      const meta=chart.getDatasetMeta(0);
+      meta.data.forEach((arc,i)=>{
+        const val=ds.data[i];
+        if(!val)return;
+        const pct=Math.round(val/total*100);
+        if(pct<3)return; // skip tiny slices
+        const midAngle=(arc.startAngle+arc.endAngle)/2;
+        const outerR=arc.outerRadius;
+        const cx=arc.x, cy=arc.y;
+        // Line start (on arc edge)
+        const lx1=cx+Math.cos(midAngle)*(outerR+4);
+        const ly1=cy+Math.sin(midAngle)*(outerR+4);
+        // Line elbow
+        const lx2=cx+Math.cos(midAngle)*(outerR+18);
+        const ly2=cy+Math.sin(midAngle)*(outerR+18);
+        // Text anchor
+        const isRight=Math.cos(midAngle)>=0;
+        const tx=lx2+(isRight?5:-5);
+        const ty=ly2;
+        ctx.save();
+        ctx.strokeStyle=ds.backgroundColor[i];
+        ctx.lineWidth=1.5;
+        ctx.beginPath();
+        ctx.moveTo(lx1,ly1);
+        ctx.lineTo(lx2,ly2);
+        ctx.lineTo(tx+(isRight?8:-8),ty);
+        ctx.stroke();
+        ctx.fillStyle='#1a2b3c';
+        ctx.font='bold 10px Segoe UI,system-ui,sans-serif';
+        ctx.textAlign=isRight?'left':'right';
+        ctx.textBaseline='middle';
+        ctx.fillText(val+' ('+pct+'%)',tx+(isRight?10:-10),ty);
+        ctx.restore();
+      });
+    }
+  };
+
+  mk('chart-status',{
+    type:'doughnut',
+    data:{labels:sLabels,datasets:[{data:sVals,backgroundColor:sBg,borderWidth:3,borderColor:'#fff',hoverOffset:8}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'55%',
+      layout:{padding:{top:20,bottom:20,left:40,right:40}},
+      plugins:{
+        legend:{position:'bottom',labels:{
+          font:{size:10,weight:'600'},boxWidth:12,padding:12,
+          generateLabels(chart){
+            return chart.data.labels.map((l,i)=>({
+              text: l+' ('+chart.data.datasets[0].data[i]+')',
+              fillStyle:chart.data.datasets[0].backgroundColor[i],
+              strokeStyle:'transparent',lineWidth:0,hidden:false,index:i
+            }));
+          }
+        }},
+        tooltip:{callbacks:{label:ctx=>{
+          const total=ctx.dataset.data.reduce((a,b)=>a+b,0);
+          const pct=Math.round(ctx.parsed/total*100);
+          return ' '+ctx.label+': '+ctx.parsed+' actions ('+pct+'%)';
+        }}}
+      }
+    }
+  });
+
+  /* ── DEPT BAR: horizontal, value inside/outside bar ── */
+  mk('chart-dept',{
+    type:'bar',
+    data:{labels:depts,datasets:[{data:depts.map(k=>dMap[k]),
+      backgroundColor:'rgba(41,128,185,0.85)',
+      hoverBackgroundColor:'#1a5276',
+      borderRadius:4,borderSkipped:false}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      layout:{padding:{right:32}},
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>' '+ctx.parsed.x+' action items in '+ctx.label}}},
+      scales:{
+        x:{display:true,ticks:{font:{size:9},color:'#888'},
+           grid:{color:'rgba(0,0,0,0.04)'},
+           title:{display:true,text:'Number of Action Items',font:{size:9},color:'#aaa'}},
+        y:{ticks:{font:{size:10,weight:'600'},color:'#1a2b3c'},grid:{display:false}}
+      }
+    }
+  });
+
+  /* ── OWNER BAR: horizontal ── */
+  mk('chart-owner',{
+    type:'bar',
+    data:{labels:owners,datasets:[{data:owners.map(k=>oMap[k]),
+      backgroundColor:'rgba(26,82,118,0.82)',
+      hoverBackgroundColor:'#0d2d4a',
+      borderRadius:4,borderSkipped:false}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      layout:{padding:{right:32}},
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>' '+ctx.parsed.x+' action items owned by '+ctx.label}}},
+      scales:{
+        x:{display:true,ticks:{font:{size:9},color:'#888'},
+           grid:{color:'rgba(0,0,0,0.04)'},
+           title:{display:true,text:'Number of Action Items',font:{size:9},color:'#aaa'}},
+        y:{ticks:{font:{size:10,weight:'600'},color:'#1a2b3c'},grid:{display:false}}
+      }
+    }
+  });
+
+  /* ── MONTHLY: 3-series grouped bar using r.month (already normalised) ── */
+  const mMonths=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const mMonthIdx={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  const mPlanned={},mClosed={},mDelayed={};
+  const mNow=new Date();
+  d.forEach(r=>{
+    const mon=r.month; // already normalised 3-letter e.g. 'Jan'
+    if(!mon||mMonthIdx[mon]===undefined) return;
+    // Planned — every row with a valid month
+    mPlanned[mon]=(mPlanned[mon]||0)+1;
+    // Closed — bucket by the same month the action belongs to
+    if(r.status==='Closed'){
+      mClosed[mon]=(mClosed[mon]||0)+1;
+    }
+    // Delayed — open (not Closed/Cancelled) and past planned date
+    if(!['Closed','Cancelled'].includes(r.status)&&r.planned){
+      const pp=r.planned.split('-');
+      if(pp.length===3&&mMonthIdx[pp[1]]!==undefined){
+        const yr=parseInt(pp[2])<100?2000+parseInt(pp[2]):parseInt(pp[2]);
+        const due=new Date(yr,mMonthIdx[pp[1]],parseInt(pp[0]));
+        if(due<mNow) mDelayed[mon]=(mDelayed[mon]||0)+1;
+      }
+    }
+  });
+  const mPlannedVals=mMonths.map(m=>mPlanned[m]||0);
+  const mClosedVals =mMonths.map(m=>mClosed[m]||0);
+  const mDelayedVals=mMonths.map(m=>mDelayed[m]||0);
+
+  mk('chart-monthly',{
+    type:'bar',
+    data:{
+      labels:mMonths,
+      datasets:[
+        {label:'Planned', data:mPlannedVals,
+          backgroundColor:'rgba(41,128,185,0.82)',
+          hoverBackgroundColor:'#1a5276',
+          borderRadius:4,borderSkipped:false},
+        {label:'Closed',  data:mClosedVals,
+          backgroundColor:'rgba(30,132,73,0.82)',
+          hoverBackgroundColor:'#196f3d',
+          borderRadius:4,borderSkipped:false},
+        {label:'Delayed', data:mDelayedVals,
+          backgroundColor:'rgba(192,57,43,0.82)',
+          hoverBackgroundColor:'#922b21',
+          borderRadius:4,borderSkipped:false}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      layout:{padding:{top:24}},
+      plugins:{
+        legend:{
+          display:true,position:'top',align:'end',
+          labels:{font:{size:10,weight:'600'},boxWidth:13,boxHeight:13,padding:14}
+        },
+        tooltip:{
+          mode:'index',intersect:false,
+          callbacks:{
+            title:ctx=>'📅 '+ctx[0].label,
+            label:ctx=>{
+              const icons={Planned:'📋',Closed:'✅',Delayed:'⚠️'};
+              return ' '+(icons[ctx.dataset.label]||'')+' '+ctx.dataset.label+': '+ctx.parsed.y;
+            },
+            afterBody:ctx=>{
+              const p=ctx.find(x=>x.dataset.label==='Planned')?.parsed.y||0;
+              const cl=ctx.find(x=>x.dataset.label==='Closed')?.parsed.y||0;
+              const dl=ctx.find(x=>x.dataset.label==='Delayed')?.parsed.y||0;
+              if(!p)return'';
+              return['──────────────','  ✔ Completion: '+Math.round(cl/p*100)+'%','  🔴 Delayed: '+dl];
+            }
+          }
+        }
+      },
+      scales:{
+        x:{
+          ticks:{font:{size:9,weight:'500'},color:'#555',maxRotation:0},
+          grid:{display:false},
+          title:{display:true,text:'Month',font:{size:9,weight:'600'},color:'#999'}
+        },
+        y:{
+          ticks:{font:{size:9},color:'#888',precision:0},
+          grid:{color:'rgba(0,0,0,0.05)'},
+          beginAtZero:true,
+          title:{display:true,text:'Action Items',font:{size:9,weight:'600'},color:'#999'}
+        }
+      }
+    }
+  });
+
+  /* ── QUARTERLY: 3-series grouped bar Planned / Closed / Delayed ── */
+  const mIdx={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  const qLabels=['Q1','Q2','Q3','Q4'];
+  const qPlanned={Q1:0,Q2:0,Q3:0,Q4:0};
+  const qClosed={Q1:0,Q2:0,Q3:0,Q4:0};
+  const qDelayedMap={Q1:0,Q2:0,Q3:0,Q4:0};
+
+  d.forEach(r=>{
+    if(r.quarter in qPlanned){
+      qPlanned[r.quarter]++;
+      if(r.status==='Closed') qClosed[r.quarter]++;
+      if(!['Closed','Cancelled'].includes(r.status)&&r.planned){
+        const pp=r.planned.split('-');
+        if(pp.length===3){
+          const yr=parseInt(pp[2])<100?2000+parseInt(pp[2]):parseInt(pp[2]);
+          const due=new Date(yr,mIdx[pp[1]]||0,parseInt(pp[0]));
+          if(due<today) qDelayedMap[r.quarter]++;
+        }
+      }
+    }
+  });
+
+  const qPlannedVals=qLabels.map(q=>qPlanned[q]);
+  const qClosedVals=qLabels.map(q=>qClosed[q]);
+  const qDelayedVals=qLabels.map(q=>qDelayedMap[q]);
+
+  mk('chart-qtr',{
+    type:'bar',
+    data:{
+      labels:['Q1 (Jan–Mar)','Q2 (Apr–Jun)','Q3 (Jul–Sep)','Q4 (Oct–Dec)'],
+      datasets:[
+        {label:'Planned',data:qPlannedVals,
+          backgroundColor:'rgba(41,128,185,0.80)',
+          hoverBackgroundColor:'#1a5276',
+          borderRadius:5,borderSkipped:false},
+        {label:'Closed',data:qClosedVals,
+          backgroundColor:'rgba(30,132,73,0.80)',
+          hoverBackgroundColor:'#196f3d',
+          borderRadius:5,borderSkipped:false},
+        {label:'Delayed',data:qDelayedVals,
+          backgroundColor:'rgba(192,57,43,0.80)',
+          hoverBackgroundColor:'#922b21',
+          borderRadius:5,borderSkipped:false}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      layout:{padding:{top:28}},
+      plugins:{
+        legend:{
+          display:true,position:'top',align:'end',
+          labels:{font:{size:10,weight:'600'},boxWidth:13,boxHeight:13,padding:14}
+        },
+        tooltip:{
+          mode:'index',intersect:false,
+          callbacks:{
+            title:ctx=>ctx[0].label,
+            label:ctx=>{
+              const icons={Planned:'📋',Closed:'✅',Delayed:'⚠️'};
+              return ' '+(icons[ctx.dataset.label]||'')+' '+ctx.dataset.label+': '+ctx.parsed.y;
+            },
+            afterBody:ctx=>{
+              const p=ctx.find(x=>x.dataset.label==='Planned')?.parsed.y||0;
+              const cl=ctx.find(x=>x.dataset.label==='Closed')?.parsed.y||0;
+              const dl=ctx.find(x=>x.dataset.label==='Delayed')?.parsed.y||0;
+              if(!p)return '';
+              const rate=Math.round(cl/p*100);
+              const open=p-cl;
+              return ['──────────────','  ✔ Completion rate: '+rate+'%','  🔴 Still delayed: '+dl,'  📂 Still open: '+open];
+            }
+          }
+        }
+      },
+      scales:{
+        x:{ticks:{font:{size:10,weight:'600'},color:'#1a2b3c'},grid:{display:false}},
+        y:{ticks:{font:{size:9},color:'#888'},
+           grid:{color:'rgba(0,0,0,0.05)'},beginAtZero:true,
+           title:{display:true,text:'Action Items',font:{size:9},color:'#aaa'}}
+      }
+    }
+  });
+}
+
+function sCls(s){return{' On-Going':'s-ongoing','Closed':'s-closed','Not Started':'s-notstart','On Hold':'s-onhold','Cancelled':'s-cancelled','Delayed':'s-delayed'}[s]||'s-notstart';}
+
+/* Format stored date (dd-Mon-yy or dd-Mon-yyyy) → dd-MonthFullName-yyyy */
+const MONTH_FULL={Jan:'January',Feb:'February',Mar:'March',Apr:'April',May:'May',Jun:'June',Jul:'July',Aug:'August',Sep:'September',Oct:'October',Nov:'November',Dec:'December'};
+const MONTH_SHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtDate(v){
+  if(!v||v.toString().trim()==='')return'';
+  const s=v.toString().trim();
+  // Handle JS full date string e.g. "Sun Jan 18 2026 11:00:00 GMT+0300 (...)"
+  const jsMatch=s.match(/\b([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b/);
+  if(jsMatch){
+    const mon=MONTH_SHORT.find(m=>m.toLowerCase()===jsMatch[1].toLowerCase())||jsMatch[1];
+    return jsMatch[2].padStart(2,'0')+'-'+mon+'-'+jsMatch[3];
+  }
+  // Handle ISO date e.g. "2026-01-18"
+  const isoMatch=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(isoMatch){
+    const mon=MONTH_SHORT[parseInt(isoMatch[2])-1]||isoMatch[2];
+    return isoMatch[3]+'-'+mon+'-'+isoMatch[1];
+  }
+  // Handle dd-Mon-yy or dd-Mon-yyyy (existing format)
+  const p=s.split('-');
+  if(p.length===3){
+    const day=p[0].padStart(2,'0');
+    const mon=MONTH_SHORT.find(m=>m.toLowerCase()===p[1].toLowerCase())||p[1];
+    const yr=parseInt(p[2])<100?'20'+p[2]:p[2];
+    return day+'-'+mon+'-'+yr;
+  }
+  return s;
+}
+
+function renderTable(){
+  const rows=getSearched();
+  const sorted=[...rows].sort((a,b)=>{
+    const k={ref:'ref',dept:'dept',title:'title',owner:'owner',planned:'planned',actual:'actual',status:'status'}[sortCol]||'ref';
+    return String(a[k]||'').localeCompare(String(b[k]||''))*sortDir;
+  });
+  document.getElementById('row-count').textContent=sorted.length+' items';
+  const tb=document.getElementById('tbl-body');
+
+  // Build a map of existing rows by ref for diffing
+  const existingRows={};
+  tb.querySelectorAll('tr[data-row-ref]').forEach(tr=>existingRows[tr.dataset.rowRef]=tr);
+
+  // Track which refs appear in new sorted list
+  const newRefs=new Set(sorted.map(r=>r.ref));
+
+  // Remove rows no longer in data
+  Object.keys(existingRows).forEach(ref=>{
+    if(!newRefs.has(ref)) tb.removeChild(existingRows[ref]);
+  });
+
+  // Build a fragment for new rows; update existing ones in-place
+  sorted.forEach((r,i)=>{
+    const sc=sCls(r.status);
+    const opts=['Not Started','On-Going','On Hold','Closed','Delayed','Cancelled']
+      .map(s=>`<option ${s===r.status?'selected':''}>${s}</option>`).join('');
+    const planned=fmtDate(r.planned);
+    const actual=fmtDate(r.actual);
+
+    if(existingRows[r.ref]){
+      // Row exists — patch only changed cells to avoid flicker
+      const tr=existingRows[r.ref];
+      tr.className=activeRowRef===r.ref?'sel-row':'';
+      const cells=tr.querySelectorAll('td');
+      // dept, title, desc, owner (contenteditable — only update if not focused)
+      [[1,'dept'],[2,'title'],[3,'desc'],[4,'owner']].forEach(([ci,col])=>{
+        if(document.activeElement!==cells[ci]&&cells[ci].innerText.trim()!==String(r[col]||'').trim())
+          cells[ci].innerText=r[col]||'';
+      });
+      // dates
+      if(cells[5].textContent!==planned) cells[5].textContent=planned;
+      if(cells[6].textContent!==actual)  cells[6].textContent=actual;
+      // status select
+      const sel=cells[7].querySelector('select');
+      if(sel&&sel.value!==r.status){sel.value=r.status;sel.className='status-sel '+sc;}
+      // ensure in correct position
+      tb.appendChild(tr);
+    } else {
+      // New row — create it
+      const tr=document.createElement('tr');
+      tr.dataset.rowRef=r.ref;
+      if(activeRowRef===r.ref) tr.className='sel-row';
+      tr.innerHTML=`
+        <td><span class="ref-link" data-ref="${r.ref}">${r.ref}</span></td>
+        <td contenteditable="true" class="edit-cell" data-ref="${r.ref}" data-col="dept">${r.dept}</td>
+        <td contenteditable="true" class="edit-cell" data-ref="${r.ref}" data-col="title">${r.title}</td>
+        <td contenteditable="true" class="edit-cell" data-ref="${r.ref}" data-col="desc" style="max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.desc}</td>
+        <td contenteditable="true" class="edit-cell" data-ref="${r.ref}" data-col="owner">${r.owner}</td>
+        <td class="date-cell">${planned}</td>
+        <td class="date-cell">${actual}</td>
+        <td><select class="status-sel ${sc}" data-ref="${r.ref}">${opts}</select></td>
+        <td><button class="del-btn" data-ref="${r.ref}">&#128465;</button></td>`;
+      tb.appendChild(tr);
+      // Attach events only on new rows
+      tr.querySelector('.ref-link').addEventListener('click',()=>{const row=allData.find(x=>x.ref===r.ref);if(row)openForm(row);});
+      tr.querySelectorAll('.edit-cell').forEach(cell=>cell.addEventListener('blur',e=>{
+        const ref2=e.target.dataset.ref,col=e.target.dataset.col,val=e.target.innerText.trim();
+        const idx=allData.findIndex(x=>x.ref===ref2);
+        if(idx>=0){allData[idx][col]=val;rebuildAllDropdowns();filteredData=getFiltered();pushRowToSheet(allData[idx]);}
+      }));
+      tr.querySelector('select.status-sel').addEventListener('change',e=>{
+        const val=e.target.value;
+        const idx=allData.findIndex(x=>x.ref===r.ref);
+        if(idx>=0){allData[idx].status=val;filteredData=getFiltered();updateKPIs();requestAnimationFrame(()=>requestAnimationFrame(()=>updateCharts()));pushRowToSheet(allData[idx]);}
+        e.target.className='status-sel '+sCls(val);
+      });
+      tr.querySelector('.del-btn').addEventListener('click',()=>{
+        if(!confirm('Delete '+r.ref+'?'))return;
+        const delRow=allData.find(x=>x.ref===r.ref);
+        allData=allData.filter(x=>x.ref!==r.ref);
+        if(activeRowRef===r.ref)closeForm();
+        filteredData=getFiltered();updateKPIs();renderTable();
+        requestAnimationFrame(()=>requestAnimationFrame(()=>updateCharts()));
+        if(delRow) pushRowToSheet(delRow,'delete');
+      });
+    }
+  });
+}
+
+function sortBy(col){if(sortCol===col)sortDir*=-1;else{sortCol=col;sortDir=1;}renderTable();}
+
+function getNextRef(){
+  // Find the highest numeric part of existing AI refs and increment by 1
+  let max=0;
+  allData.forEach(r=>{
+    const m=String(r.ref||'').match(/^AI(\d+)$/i);
+    if(m){const n=parseInt(m[1]);if(n>max)max=n;}
+  });
+  return 'AI'+String(max+1).padStart(6,'0');
+}
+function addRow(){
+  const ref=getNextRef();
+  const now=new Date();
+  const mNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const mon=mNames[now.getMonth()];
+  const yr=now.getFullYear();
+  const qtr='Q'+Math.ceil((now.getMonth()+1)/3);
+  const newR={month:mon,monthNum:now.getMonth()+1,year:yr,quarter:qtr,ref,dept:'',title:'New Action Item',desc:'',owner:'',flag:'Normal',status:'Not Started',planned:'',actual:'',comments:''};
+  allData.unshift(newR);
+  filteredData=getFiltered();renderTable();
+  setTimeout(()=>{const c=document.querySelector('[data-ref="'+ref+'"][data-col="dept"]');if(c){c.focus();document.execCommand('selectAll');}},60);
+}
+
+function openForm(data){
+  activeRowRef=data.ref;
+  formDirty=false; // fresh open — not dirty yet
+  document.getElementById('form-wrap').style.display='block';
+  document.getElementById('frm-ref-badge').textContent=data.ref;
+  document.getElementById('f-ref').value=data.ref;
+  document.getElementById('f-dept').value=data.dept||'';
+  document.getElementById('f-title').value=data.title||'';
+  document.getElementById('f-desc').value=data.desc||'';
+  document.getElementById('f-comments').value=data.comments||'';
+  document.getElementById('f-owner').value=data.owner||'';
+  document.getElementById('f-status').value=data.status||'Not Started';
+  const toISO=p=>{
+    if(!p)return'';
+    const jsM=p.match(/\b([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b/);
+    if(jsM){const mi={Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};return jsM[3]+'-'+(mi[jsM[1]]||'01')+'-'+jsM[2].padStart(2,'0');}
+    const ps=p.split('-');if(ps.length!==3)return'';
+    const m={Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};
+    const y=parseInt(ps[2])<100?'20'+ps[2]:ps[2];return`${y}-${m[ps[1]]||ps[1]}-${ps[0].padStart(2,'0')}`;
+  };
+  document.getElementById('f-planned').value=toISO(data.planned||'');
+  document.getElementById('f-closedate').value=toISO(data.actual||'');
+  document.getElementById('form-wrap').scrollIntoView({behavior:'smooth',block:'start'});
+  // Mark dirty the moment user starts typing anything in the form
+  document.querySelectorAll('#form-wrap input, #form-wrap textarea, #form-wrap select').forEach(el=>{
+    el.addEventListener('input', ()=>{ formDirty=true; }, {once:false});
+    el.addEventListener('change', ()=>{ formDirty=true; }, {once:false});
+  });
+  // Highlight active row
+  document.querySelectorAll('#tbl-body tr').forEach(tr=>{
+    const refEl=tr.querySelector('.ref-link');
+    if(refEl) tr.classList.toggle('sel-row', refEl.dataset.ref===data.ref);
+  });
+}
+function closeForm(){
+  document.getElementById('form-wrap').style.display='none';
+  activeRowRef=null;
+  formDirty=false;
+  // Only re-render if table needs refresh (e.g. cancelled without save)
+  document.querySelectorAll('#tbl-body tr').forEach(tr=>tr.classList.remove('sel-row'));
+}
+function saveForm(){
+  const ref=document.getElementById('f-ref').value;
+  const idx=allData.findIndex(r=>r.ref===ref);
+  if(idx<0){ closeForm(); return; }
+
+  const MON_S=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  // Convert ISO date picker value (yyyy-mm-dd) → dd-Mon-yy for storage
+  const fromISO=v=>{
+    if(!v)return'';
+    const p=v.split('-');
+    if(p.length!==3)return v;
+    const mo=MON_S[parseInt(p[1])-1]||p[1];
+    return p[2]+'-'+mo+'-'+p[0].slice(-2);
+  };
+
+  const newPlanned = fromISO(document.getElementById('f-planned').value);
+  const newActual  = fromISO(document.getElementById('f-closedate').value);
+
+  // Derive month/quarter/year from new planned date
+  let newMonth=allData[idx].month, newMonthNum=allData[idx].monthNum;
+  let newYear=allData[idx].year,   newQuarter=allData[idx].quarter;
+  if(newPlanned){
+    const pp=newPlanned.split('-');
+    if(pp.length===3){
+      const mi=MON_S.findIndex(m=>m.toLowerCase()===pp[1].toLowerCase());
+      if(mi>=0){
+        newMonth=MON_S[mi];
+        newMonthNum=mi+1;
+        newYear=parseInt(pp[2])<100?2000+parseInt(pp[2]):parseInt(pp[2]);
+        newQuarter='Q'+Math.ceil((mi+1)/3);
+      }
+    }
+  }
+
+  // Apply all changes to allData
+  allData[idx].dept     = document.getElementById('f-dept').value.trim();
+  allData[idx].title    = document.getElementById('f-title').value.trim();
+  allData[idx].desc     = document.getElementById('f-desc').value.trim();
+  allData[idx].comments = document.getElementById('f-comments').value.trim();
+  allData[idx].owner    = document.getElementById('f-owner').value.trim();
+  allData[idx].status   = document.getElementById('f-status').value;
+  allData[idx].planned  = newPlanned;
+  allData[idx].actual   = newActual;
+  allData[idx].month    = newMonth;
+  allData[idx].monthNum = newMonthNum;
+  allData[idx].year     = newYear;
+  allData[idx].quarter  = newQuarter;
+
+  // Rebuild dropdowns, re-filter, re-render
+  rebuildAllDropdowns();
+  filteredData=getFiltered();
+  updateKPIs();
+  renderTable();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>updateCharts()));
+
+  // Push to Google Sheet
+  pushRowToSheet(allData[idx]);
+
+  formDirty=false;
+  closeForm();
+}
+
+function switchTab(tab,el){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));el.classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-'+tab).classList.add('active');
+  if(tab==='dashboard') requestAnimationFrame(()=>requestAnimationFrame(()=>updateCharts()));
+}
+
+function liveClock(){
+  const n=new Date();
+  const d=n.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  const t=n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const de=document.getElementById('live-date');const te=document.getElementById('live-time');
+  if(de)de.textContent=d;if(te)te.textContent=t;
+}
+
+
+
+/* ════════════════════════════════════════════════
+   GOOGLE SHEETS 2-WAY SYNC — via Apps Script Web App
+   ════════════════════════════════════════════════ */
+let WEBAPP_URL  = localStorage.getItem('gsheet_webapp_url') || '';
+let syncInterval = null;
+
+function showSetupModal(){
+  const el = document.getElementById('cfg-webapp-url');
+  if(el) el.value = WEBAPP_URL;
+  document.getElementById('setup-modal').style.display='flex';
+}
+function closeSetupModal(){
+  document.getElementById('setup-modal').style.display='none';
+}
+function saveSheetConfig(){
+  WEBAPP_URL = document.getElementById('cfg-webapp-url').value.trim();
+  localStorage.setItem('gsheet_webapp_url', WEBAPP_URL);
+  closeSetupModal();
+  fetchFromSheet();
+  startAutoSync();
+}
+
+function showToast(msg, type='info'){
+  const b = document.getElementById('sync-badge');
+  if(!b) return;
+  b.className = 'sync-badge' + (type==='error'?' syncing':'');
+  b.textContent = type==='success' ? '✓ '+msg : type==='error' ? '⚠ '+msg : '↻ '+msg;
+  if(type!=='error') setTimeout(()=>{b.textContent='✓ Live Sync Active';b.className='sync-badge';},3000);
+}
+
+/* ── PULL: Apps Script GET → Dashboard ── */
+async function fetchFromSheet(){
+  if(!WEBAPP_URL){ showToast('Configure Web App URL first','error'); return; }
+  try{
+    showToast('Pulling from Sheet...');
+    // Add timestamp param to bust Google's cache — ensures fresh data every time
+    const url = WEBAPP_URL + (WEBAPP_URL.includes('?')?'&':'?') + '_t=' + Date.now();
+    const res = await fetch(url, { cache: 'no-store' });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const json = await res.json();
+    if(json.error) throw new Error(json.error);
+    const rows = json.data || [];
+    if(rows.length === 0){ showToast('No data returned','error'); return; }
+    const MON_S=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    // Normalise a date value from Google Sheets (may be full JS date string or dd-Mon-yy)
+    const normDate=v=>{
+      if(!v)return'';const s=v.toString().trim();
+      const jsM=s.match(/([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})/);
+      // ISO date e.g. "2026-01-31"
+      const isoM=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if(isoM){const mo=MON_S[parseInt(isoM[2])-1]||'Jan';return isoM[3]+'-'+mo+'-'+isoM[1].slice(-2);}
+      if(jsM){const mo=MON_S.find(m=>m.toLowerCase()===jsM[1].toLowerCase())||jsM[1];return jsM[2].padStart(2,'0')+'-'+mo+'-'+jsM[3].slice(-2);}
+      return s;
+    };
+    const parsed = rows.map(r=>{
+      const planned=normDate(r.planned);
+      const actual=normDate(r.actual);
+      // Extract month/year/quarter from planned date if sheet fields are empty
+      let month=r.month||'',monthNum=parseInt(r.monthNum)||0,year=parseInt(r.year)||2026,quarter=r.quarter||'';
+      if((!month||!monthNum)&&planned){
+        const pp=planned.split('-');
+        if(pp.length===3){
+          const mIdx=MON_S.findIndex(m=>m.toLowerCase()===pp[1].toLowerCase());
+          if(mIdx>=0){month=MON_S[mIdx];monthNum=mIdx+1;const yr=parseInt(pp[2])<100?2000+parseInt(pp[2]):parseInt(pp[2]);year=yr;quarter='Q'+Math.ceil((mIdx+1)/3);}
+        }
+      }
+      return {month,monthNum,year,quarter,ref:r.ref||'',dept:r.dept||'',title:r.title||'',desc:r.desc||'',owner:r.owner||'',flag:r.flag||'Normal',status:r.status||'Not Started',planned,actual,comments:r.comments||''};
+    }).filter(r=>r.ref);
+    if(parsed.length>0){
+      allData=parsed;
+      rebuildAllDropdowns();
+      filteredData=getFiltered();
+      updateKPIs();
+      renderTable();
+      // Slight delay for charts so canvas dimensions are stable
+      requestAnimationFrame(()=>requestAnimationFrame(()=>updateCharts()));
+      // Only restore form if user is NOT actively editing
+      if(activeRowRef && !formDirty){
+        const refreshed=allData.find(r=>r.ref===activeRowRef);
+        if(refreshed) openForm(refreshed);
+      }
+      showToast('Synced '+parsed.length+' rows','success');
+    }
+  }catch(err){
+    showToast('Pull failed: '+err.message,'error');
+    console.error('Fetch error:',err);
+  }
+}
+
+/* ── PUSH: Dashboard change → Apps Script POST → Sheet ── */
+async function pushRowToSheet(row, action='update'){
+  if(!WEBAPP_URL){ return; }
+  try{
+    showToast('Saving to Sheet...');
+    // Send as URL-encoded form — avoids CORS preflight that blocks Google Apps Script
+    const payload = new URLSearchParams();
+    payload.append('action', action);
+    payload.append('row', JSON.stringify(row));
+    const res = await fetch(WEBAPP_URL, {
+      method:'POST',
+      body: payload,
+      headers:{'Content-Type':'application/x-www-form-urlencoded'}
+    });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const json = await res.json();
+    if(json.error) throw new Error(json.error);
+    showToast('Saved to Sheet','success');
+  }catch(err){
+    showToast('Push failed: '+err.message,'error');
+    console.error('Push error:',err);
+  }
+}
+
+function startAutoSync(){
+  if(syncInterval) clearInterval(syncInterval);
+  // Sync every 15 seconds so sheet changes appear quickly
+  if(WEBAPP_URL) syncInterval=setInterval(fetchFromSheet, 15000);
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  // Build filter dropdowns from local DATA
+  rebuildAllDropdowns();
+  // Initial render
+  filteredData = [...allData];
+  updateKPIs();
+  renderTable();
+  updateResetBtn();
+  // Clock
+  liveClock(); setInterval(liveClock, 1000);
+  // Google Sheet sync — charts drawn AFTER data arrives in fetchFromSheet
+  if(WEBAPP_URL){
+    fetchFromSheet();
+    startAutoSync();
+  } else {
+    // No sheet configured — draw charts from static DATA after page is painted
+    requestAnimationFrame(()=>requestAnimationFrame(()=>updateCharts()));
+  }
+});
+
+</script>
+
+<!-- GOOGLE SHEET SETUP MODAL -->
+<div id="setup-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:999;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:14px;padding:28px 32px;width:500px;box-shadow:0 20px 60px rgba(0,0,0,0.25);">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+      <span style="font-size:22px;">&#128279;</span>
+      <div>
+        <div style="font-size:16px;font-weight:700;color:#1a5276;">Connect Google Sheet</div>
+        <div style="font-size:11px;color:#5a7080;">Paste your Apps Script Web App URL — enables full 2-way sync</div>
+      </div>
+      <button onclick="closeSetupModal()" style="margin-left:auto;background:none;border:none;font-size:20px;cursor:pointer;color:#888;">&#10005;</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <label style="font-size:10px;font-weight:700;color:#5a7080;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">Apps Script Web App URL</label>
+        <input id="cfg-webapp-url" style="width:100%;border:1px solid #d0dde8;border-radius:7px;padding:9px 12px;font-size:12px;font-family:monospace;outline:none;" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec">
+        <div style="font-size:10px;color:#888;margin-top:4px;">You get this URL after deploying the Apps Script (see instructions below)</div>
+      </div>
+      <div style="background:#f0f7ff;border:1px solid #b8d4f0;border-radius:8px;padding:12px 14px;font-size:11px;color:#1a5276;line-height:1.9;">
+        <b style="font-size:12px;">&#9432; How to get the Web App URL:</b><br>
+        1. Open your Google Sheet → <b>Extensions → Apps Script</b><br>
+        2. Delete any existing code → Paste the <b>google_apps_script.js</b> file content<br>
+        3. Click <b>Deploy → New Deployment</b><br>
+        4. Type: <b>Web App</b> | Execute as: <b>Me</b> | Who has access: <b>Anyone</b><br>
+        5. Click <b>Deploy</b> → Copy the Web App URL → Paste it above
+      </div>
+      <div style="background:#fef9e7;border:1px solid #f9e79f;border-radius:8px;padding:10px 14px;font-size:11px;color:#7d6608;line-height:1.7;">
+        <b>&#9888; First-time only:</b> Google will ask you to authorise the script.<br>
+        Click <b>Review permissions → Advanced → Go to [project] → Allow</b>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;">
+      <button onclick="closeSetupModal()" style="background:#fff;border:1px solid #d0dde8;border-radius:7px;padding:8px 16px;font-size:12px;cursor:pointer;">Cancel</button>
+      <button onclick="saveSheetConfig()" style="background:#1a5276;color:#fff;border:none;border-radius:7px;padding:9px 20px;font-size:12px;cursor:pointer;font-weight:700;">&#128279; Connect &amp; Start Sync</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
